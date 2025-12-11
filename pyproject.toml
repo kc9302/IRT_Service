@@ -1,0 +1,6 @@
+[project]
+name = "IRT_3PL"
+version = "0.0.0"
+description = "IRT 3PL utilities and API"
+authors = [{name = "author"}]
+dependencies = ["numpy", "fastapi"]
