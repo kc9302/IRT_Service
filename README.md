@@ -42,14 +42,15 @@ P(correct|θ) = c + (1-c) / (1 + exp(-a(θ-b)))
 - 특정 능력값에서 각 문항별 정답 확률 계산
 - 벡터화 연산으로 고속 처리
 
-✅ **REST API 제공**
+✅ **REST API** (⚠️ `api/` 코드가 아직 이 저장소에 없습니다. 아래 서버 실행과 REST 예제는 `api/rest.py`가 추가된 뒤 동작합니다.)
 - FastAPI 기반 구현
 - 자동 문서화 (Swagger UI)
 - 요청/응답 검증 (Pydantic)
 
 ✅ **포괄적 테스트**
-- 18개 단위 테스트
+- 24개 단위 테스트
 - 확률 계산, 능력 추정 검증
+- 표준오차를 정보량의 정의(수치 미분)와 대조
 - 테스트 커버리지 분석
 
 ---
@@ -81,6 +82,8 @@ pip install -r requirements.txt
 ```
 
 ### 4️⃣ 서버 실행
+
+> ⚠️ `api/rest.py`가 아직 저장소에 없어 지금은 서버가 시작되지 않습니다. Python에서 `irt_core`를 직접 쓰는 방법은 동작합니다.
 
 ```bash
 # 개발 모드 (자동 재로드)
@@ -150,7 +153,7 @@ responses = [1, 1, 0]
 # 능력 추정
 theta, se = estimate_student_ability(items, responses)
 print(f"추정된 능력값: θ = {theta:.3f} (표준오차: {se:.3f})")
-# 출력: 추정된 능력값: θ = 0.645 (표준오차: 0.234)
+# 출력: 추정된 능력값: θ = 0.179 (표준오차: 1.485)
 ```
 
 #### 📌 예제 2: 여러 학생 일괄 추정
@@ -179,9 +182,10 @@ results = estimate_multiple_students(items, students)
 for result in results:
     print(f"{result.student_id}: θ={result.theta:.3f}, SE={result.se:.3f}")
 # 출력:
-# s001: θ=1.234, SE=0.189
-# s002: θ=-0.945, SE=0.198
-# s003: θ=0.312, SE=0.195
+# s001: θ=0.389, SE=1.748
+# s002: θ=-1.011, SE=1.473
+# s003: θ=-0.192, SE=1.503
+# 문항이 2개뿐이라 표준오차가 크다. 문항이 늘면 줄어든다.
 ```
 
 #### 📌 예제 3: 정답 확률 계산
@@ -202,15 +206,15 @@ items = [
 theta = 0.5
 prob = threepl_probability(theta, a=1.5, b=0.0, c=0.2)
 print(f"θ=0.5일 때 정답 확률: {prob:.3f}")
-# 출력: θ=0.5일 때 정답 확률: 0.623
+# 출력: θ=0.5일 때 정답 확률: 0.743
 
 # 모든 문항의 확률 계산
 results = compute_probability_for_items(theta, items)
 for result in results:
     print(f"{result.item_id}: P={result.probability:.3f}")
 # 출력:
-# item_001: P=0.623
-# item_002: P=0.379
+# item_001: P=0.743
+# item_002: P=0.533
 ```
 
 ### REST API 사용
@@ -240,13 +244,18 @@ curl -X POST "http://localhost:8000/estimate_ability" \
   "results": [
     {
       "student_id": "s001",
-      "theta": 1.234,
-      "se": 0.189
+      "theta": 0.389,
+      "se": 1.748
     },
     {
       "student_id": "s002",
-      "theta": 0.312,
-      "se": 0.195
+      "theta": -1.011,
+      "se": 1.473
+    },
+    {
+      "student_id": "s003",
+      "theta": -0.192,
+      "se": 1.503
     }
   ]
 }
@@ -276,12 +285,12 @@ curl -X POST "http://localhost:8000/predict_probability" \
     {
       "student_id": "s001",
       "item_id": "item_001",
-      "probability": 0.623
+      "probability": 0.743
     },
     {
       "student_id": "s001",
       "item_id": "item_002",
-      "probability": 0.379
+      "probability": 0.533
     }
   ]
 }
@@ -377,7 +386,7 @@ POST /predict_probability
     {
       "student_id": "string",
       "item_id": "string",
-      "probability": 0.623
+      "probability": 0.743
     }
   ]
 }
@@ -397,7 +406,7 @@ GET /probability/{theta}?a=1.5&b=0.0&c=0.2
   "a": 1.5,
   "b": 0.0,
   "c": 0.2,
-  "probability": 0.623
+  "probability": 0.743
 }
 ```
 
@@ -554,6 +563,10 @@ tests/test_estimation.py::TestEstimation::test_all_correct_responses PASSED
 tests/test_estimation.py::TestEstimation::test_all_wrong_responses PASSED
 tests/test_estimation.py::TestEstimation::test_standard_error_validity PASSED
 tests/test_estimation.py::TestEstimation::test_consistent_estimates PASSED
+tests/test_estimation.py::TestEstimation::test_standard_error_matches_definition[0.0-items0] PASSED
+tests/test_estimation.py::TestEstimation::test_standard_error_matches_definition[0.2-items1] PASSED
+tests/test_estimation.py::TestEstimation::test_standard_error_matches_definition[2.0-items2] PASSED
+tests/test_estimation.py::TestEstimation::test_standard_error_2pl_known_value PASSED
 
 tests/test_probability.py::TestProbability::test_probability_range PASSED
 tests/test_probability.py::TestProbability::test_probability_at_difficulty_point PASSED
@@ -567,7 +580,7 @@ tests/test_probability.py::TestProbability::test_vectorized_vs_scalar PASSED
 tests/test_probability.py::TestProbability::test_probability_matrix PASSED
 tests/test_probability.py::TestProbability::test_compute_probability_for_items PASSED
 
-================== 18 passed in 0.81s ==================
+================== 24 passed ==================
 ```
 
 ---
