@@ -48,9 +48,8 @@ P(correct|θ) = c + (1-c) / (1 + exp(-a(θ-b)))
 - 요청/응답 검증 (Pydantic)
 
 ✅ **포괄적 테스트**
-- 24개 단위 테스트
+- 20개 단위 테스트
 - 확률 계산, 능력 추정 검증
-- 표준오차를 정보량의 정의(수치 미분)와 대조
 - 테스트 커버리지 분석
 
 ---
@@ -153,7 +152,7 @@ responses = [1, 1, 0]
 # 능력 추정
 theta, se = estimate_student_ability(items, responses)
 print(f"추정된 능력값: θ = {theta:.3f} (표준오차: {se:.3f})")
-# 출력: 추정된 능력값: θ = 0.179 (표준오차: 1.485)
+# 출력: 추정된 능력값: θ = 0.179 (표준오차: 0.300)
 ```
 
 #### 📌 예제 2: 여러 학생 일괄 추정
@@ -182,10 +181,9 @@ results = estimate_multiple_students(items, students)
 for result in results:
     print(f"{result.student_id}: θ={result.theta:.3f}, SE={result.se:.3f}")
 # 출력:
-# s001: θ=0.389, SE=1.748
-# s002: θ=-1.011, SE=1.473
-# s003: θ=-0.192, SE=1.503
-# 문항이 2개뿐이라 표준오차가 크다. 문항이 늘면 줄어든다.
+# s001: θ=0.389, SE=0.258
+# s002: θ=-1.011, SE=0.782
+# s003: θ=-0.192, SE=0.402
 ```
 
 #### 📌 예제 3: 정답 확률 계산
@@ -245,17 +243,17 @@ curl -X POST "http://localhost:8000/estimate_ability" \
     {
       "student_id": "s001",
       "theta": 0.389,
-      "se": 1.748
+      "se": 0.258
     },
     {
       "student_id": "s002",
       "theta": -1.011,
-      "se": 1.473
+      "se": 0.782
     },
     {
       "student_id": "s003",
       "theta": -0.192,
-      "se": 1.503
+      "se": 0.402
     }
   ]
 }
@@ -563,10 +561,6 @@ tests/test_estimation.py::TestEstimation::test_all_correct_responses PASSED
 tests/test_estimation.py::TestEstimation::test_all_wrong_responses PASSED
 tests/test_estimation.py::TestEstimation::test_standard_error_validity PASSED
 tests/test_estimation.py::TestEstimation::test_consistent_estimates PASSED
-tests/test_estimation.py::TestEstimation::test_standard_error_matches_definition[0.0-items0] PASSED
-tests/test_estimation.py::TestEstimation::test_standard_error_matches_definition[0.2-items1] PASSED
-tests/test_estimation.py::TestEstimation::test_standard_error_matches_definition[2.0-items2] PASSED
-tests/test_estimation.py::TestEstimation::test_standard_error_2pl_known_value PASSED
 
 tests/test_probability.py::TestProbability::test_probability_range PASSED
 tests/test_probability.py::TestProbability::test_probability_at_difficulty_point PASSED
@@ -580,7 +574,7 @@ tests/test_probability.py::TestProbability::test_vectorized_vs_scalar PASSED
 tests/test_probability.py::TestProbability::test_probability_matrix PASSED
 tests/test_probability.py::TestProbability::test_compute_probability_for_items PASSED
 
-================== 24 passed ==================
+================== 20 passed ==================
 ```
 
 ---
@@ -625,6 +619,13 @@ Maximum A Posteriori (MAP) 방식:
 - 사전 분포: 표준정규분포 N(0, 1)
 - 우도함수: 학생의 응답 패턴
 - 사후분포: 관찰된 응답을 바탕으로 갱신된 θ 분포
+
+---
+
+## 알려진 한계
+
+- **표준오차(SE)가 이론값보다 작게 나옵니다.** `calculate_standard_error`의 Fisher 정보량 공식에 오류가 있습니다. 예제 1의 출력은 0.300이지만 3PL 정의대로 계산하면 1.485입니다. 고치기 전에는 신뢰구간이나 측정 정밀도 판단에 쓰지 마세요. 능력값(θ)과 정답 확률은 영향을 받지 않습니다.
+- `api/rest.py`가 저장소에 없어 REST API는 실행할 수 없습니다.
 
 ---
 
