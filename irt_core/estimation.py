@@ -142,9 +142,10 @@ def calculate_standard_error(
     exp_term = np.exp(-a * (theta - b))
     p = c + (1 - c) / (1 + exp_term)
     
-    # Fisher Information
+    # Fisher Information (3PL): a^2 * ((P - c) / (1 - c))^2 * (1 - P) / P
+    # c = 0이면 2PL의 a^2 * P * (1 - P)와 같다
     fisher_info = np.sum(
-        (a ** 2) * ((1 - c) ** 2) * (p - c) ** 2 / (p * (1 - p) * (1 - c) ** 2)
+        (a ** 2) * ((p - c) / (1 - c)) ** 2 * (1 - p) / p
     )
     
     # 표준오차 (Fisher Information의 역수의 제곱근)

@@ -7,6 +7,7 @@ from irt_core import (
     StudentResponse,
     estimate_student_ability,
     estimate_multiple_students,
+    calculate_standard_error,
     threepl_probability
 )
 
@@ -136,3 +137,26 @@ class TestEstimation:
         # 결과가 동일해야 함
         assert theta1 == theta2, "같은 입력에 대해 다른 결과"
         assert se1 == se2, "같은 입력에 대해 다른 표준오차"
+
+    @pytest.mark.parametrize("theta, items", [
+        (0.0, [(1.0, 0.0, 0.0)]),
+        (0.2, [(1.5, -1.0, 0.2), (1.0, 0.0, 0.25), (0.8, 1.0, 0.2)]),
+        (2.0, [(1.5, -1.0, 0.2), (1.0, 0.0, 0.25)]),
+    ])
+    def test_standard_error_matches_definition(self, theta, items):
+        """정보량의 정의 P'(θ)^2 / (P(1-P))를 수치 미분으로 구한 값과 일치"""
+        h = 1e-6
+        info = 0.0
+        for a, b, c in items:
+            p = threepl_probability(theta, a, b, c)
+            slope = (threepl_probability(theta + h, a, b, c)
+                     - threepl_probability(theta - h, a, b, c)) / (2 * h)
+            info += slope ** 2 / (p * (1 - p))
+
+        se = calculate_standard_error(theta, np.array(items), np.array([]))
+        assert se == pytest.approx(1 / np.sqrt(info), rel=1e-4)
+
+    def test_standard_error_2pl_known_value(self):
+        """a=1, c=0, P=0.5이면 정보량 0.25, 표준오차 2.0"""
+        se = calculate_standard_error(0.0, np.array([[1.0, 0.0, 0.0]]), np.array([]))
+        assert se == pytest.approx(2.0)
